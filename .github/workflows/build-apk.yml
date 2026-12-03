@@ -1,0 +1,47 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          unzip -o *.zip -d project
+          # Move contents up if the zip contains a SecureCom folder
+          if [ -d project/SecureCom ]; then
+            mv project/SecureCom/* project/ 2>/dev/null || true
+            mv project/SecureCom/.* project/ 2>/dev/null || true
+          fi
+          ls -la project/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x project/gradlew
+
+      - name: Build Debug APK
+        working-directory: project
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SecureCom-debug-apk
+          path: project/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
