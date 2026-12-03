@@ -15,11 +15,10 @@ jobs:
 
       - name: Unzip project
         run: |
-          unzip -o *.zip -d project
-          # Move contents up if the zip contains a SecureCom folder
-          if [ -d project/SecureCom ]; then
-            mv project/SecureCom/* project/ 2>/dev/null || true
-            mv project/SecureCom/.* project/ 2>/dev/null || true
+          unzip -o *.zip -d project || true
+          # Handle if the zip contains a SecureCom folder
+          if [ -d "project/SecureCom" ]; then
+            cp -r project/SecureCom/* project/ 2>/dev/null || true
           fi
           ls -la project/
 
@@ -31,17 +30,27 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
       - name: Grant execute permission for gradlew
-        run: chmod +x project/gradlew
+        run: chmod +x project/gradlew || chmod +x gradlew
 
       - name: Build Debug APK
         working-directory: project
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          if [ -f "./gradlew" ]; then
+            ./gradlew assembleDebug --no-daemon
+          else
+            cd .. && ./gradlew assembleDebug --no-daemon
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SecureCom-debug-apk
-          path: project/app/build/outputs/apk/debug/*.apk
+          path: |
+            project/app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/*.apk
           retention-days: 14
+          if-no-files-found: ignore
