@@ -15,11 +15,25 @@ jobs:
 
       - name: Unzip project
         run: |
-          unzip -o *.zip -d project || true
-          if [ -d "project/SecureCom" ]; then
-            cp -r project/SecureCom/* project/ 2>/dev/null || true
+          echo "Files in root:"
+          ls -la
+          unzip -o *.zip -d extracted || true
+          echo "After unzip:"
+          find extracted -maxdepth 3 -type f -name "gradlew" || true
+          find extracted -maxdepth 3 -type d || true
+          
+          # Try to locate the real project root (where gradlew is)
+          PROJECT_DIR=$(find extracted -type f -name "gradlew" | head -1 | xargs dirname)
+          echo "Detected project dir: $PROJECT_DIR"
+          
+          if [ -n "$PROJECT_DIR" ]; then
+            cp -r "$PROJECT_DIR"/* . 2>/dev/null || true
+            cp -r "$PROJECT_DIR"/.[!.]* . 2>/dev/null || true
           fi
-          ls -la project/
+          
+          echo "Final root contents:"
+          ls -la
+          chmod +x gradlew || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -32,17 +46,10 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x project/gradlew || chmod +x gradlew
-
       - name: Build Debug APK
-        working-directory: project
         run: |
-          if [ -f "./gradlew" ]; then
-            ./gradlew assembleDebug --no-daemon --stacktrace
-          else
-            cd .. && ./gradlew assembleDebug --no-daemon --stacktrace
-          fi
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
         env:
           GRADLE_OPTS: "-Xmx2g -XX:MaxMetaspaceSize=512m"
 
@@ -50,8 +57,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SecureCom-debug-apk
-          path: |
-            project/app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
-          if-no-files-found: ignore
